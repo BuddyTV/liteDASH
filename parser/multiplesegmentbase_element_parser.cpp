@@ -41,9 +41,9 @@ void MultipleSegmentBaseElementParser::AttachChildElementToParent(
   MultipleSegmentBase *elem = static_cast<MultipleSegmentBase*>(parent);
   const std::string &child_name = child->GetName();
   if (child_name == "SegmentTimeline") {
-    elem->segment_timeline_ = static_cast<SegmentTimeline*>(child);
+    SetSingleChild(elem->segment_timeline_, child);
   } else if (child_name == "BitstreamSwitching") {
-    elem->bitstream_switching_ = static_cast<URLType*>(child);
+    SetSingleChild(elem->bitstream_switching_, child);
   } else {
     SegmentBaseElementParser::AttachChildElementToParent(parent, child);
   }

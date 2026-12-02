@@ -48,6 +48,13 @@ class ElementBaseParser {
   protected:
     virtual ElementBaseParser* CreateChildParser(const std::string &name,
         ElementBaseParser *parent);
+    // Attaches a child the parent holds at most one of; a repeated child
+    // (malformed MPD) replaces the previous one, which is freed
+    template <typename T>
+    static void SetSingleChild(T *&slot, ElementBase *child) {
+      delete slot;
+      slot = static_cast<T*>(child);
+    }
     std::string element_name_;
     ElementBaseParser *parent_;
     std::unordered_map<std::string, std::unique_ptr<ElementBaseParser>> children_;

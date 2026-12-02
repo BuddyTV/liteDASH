@@ -78,13 +78,13 @@ void PeriodElementParser::AttachChildElementToParent(ElementBase *parent,
   if (child_name == "BaseURL") {
     period_elem->base_urls_.push_back(static_cast<BaseUrl*>(child));
   } else if (child_name == "SegmentBase") {
-    period_elem->segment_base_ = static_cast<SegmentBase*>(child);
+    SetSingleChild(period_elem->segment_base_, child);
   } else if (child_name == "SegmentList") {
-    period_elem->segment_list_ = static_cast<SegmentList*>(child);
+    SetSingleChild(period_elem->segment_list_, child);
   } else if (child_name == "SegmentTemplate") {
-    period_elem->segment_template_ = static_cast<SegmentTemplate*>(child);
+    SetSingleChild(period_elem->segment_template_, child);
   } else if (child_name == "AssetIdentifier") {
-    period_elem->asset_identifier_ = static_cast<Descriptor*>(child);
+    SetSingleChild(period_elem->asset_identifier_, child);
   } else if (child_name == "EventStream") {
     period_elem->event_streams_.push_back(static_cast<EventStream*>(child));
   } else if (child_name == "ServiceDescription") {

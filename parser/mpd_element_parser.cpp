@@ -135,8 +135,7 @@ void MPDElementParser::AttachChildElementToParent(ElementBase *parent,
   } else if (child_name == "UTCTiming") {
     mpd_elem->utc_timings_.push_back(static_cast<Descriptor*>(child));
   } else if (child_name == "LeapSecondInformation") {
-    mpd_elem->leap_second_information_ =
-        static_cast<LeapSecondInformation*>(child);
+    SetSingleChild(mpd_elem->leap_second_information_, child);
   } else {
     ElementBaseParser::AttachChildElementToParent(parent, child);
   }

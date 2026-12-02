@@ -93,7 +93,7 @@ void RepresentationBaseElementParser::AttachChildElementToParent(
     rb_elem->content_protections_.push_back(
         static_cast<ContentProtection*>(child));
   } else if (child_name == "OutputProtection") {
-    rb_elem->output_protection_ = static_cast<Descriptor*>(child);
+    SetSingleChild(rb_elem->output_protection_, child);
   } else if (child_name == "EssentialProperty") {
     rb_elem->essential_properties_.push_back(static_cast<Descriptor*>(child));
   } else if (child_name == "SupplementalProperty") {
