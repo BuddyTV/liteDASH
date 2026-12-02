@@ -20,6 +20,10 @@
 #include "representation.h"
 #include "subset.h"
 #include "programinformation.h"
+#include "failovercontent.h"
+#include "fcs.h"
+#include "leapsecondinformation.h"
+#include "producerreferencetime.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -2674,4 +2678,132 @@ TEST_CASE("dash_mpdparser_missing_xml", "[dash_mpd_parser]") {
     mpdTree = dash_parser.Parse(xml.data(), xml.length(), "");
 
     REQUIRE(mpdTree == nullptr);
+}
+
+/*
+ * A malformed MPD may repeat elements a parent holds only one of. The last one
+ * wins; the replaced ones, with their subtrees, must be freed (checked by
+ * LeakSanitizer in ASan builds).
+ */
+TEST_CASE("dash_mpdparser_repeated_single_children", "[dash_mpd_parser]") {
+    dash::mpd::DASHParser dash_parser;
+
+    std::string segmentBases =
+        "<SegmentBase timescale=\"1\">"
+        "  <Initialization sourceURL=\"init1\"/>"
+        "  <RepresentationIndex sourceURL=\"index1\"/>"
+        "  <FailoverContent><FCS t=\"1\" d=\"1\"/></FailoverContent>"
+        "</SegmentBase>"
+        "<SegmentBase timescale=\"2\">"
+        "  <Initialization sourceURL=\"init2a\"/>"
+        "  <Initialization sourceURL=\"init2\"/>"
+        "  <RepresentationIndex sourceURL=\"index2a\"/>"
+        "  <RepresentationIndex sourceURL=\"index2\"/>"
+        "  <FailoverContent><FCS t=\"2\" d=\"2\"/></FailoverContent>"
+        "  <FailoverContent><FCS t=\"3\" d=\"3\"/></FailoverContent>"
+        "</SegmentBase>";
+    std::string segmentLists =
+        "<SegmentList duration=\"1\">"
+        "  <SegmentTimeline><S t=\"1\" d=\"1\"/></SegmentTimeline>"
+        "  <BitstreamSwitching sourceURL=\"bs1\"/>"
+        "  <SegmentURL media=\"seg1\"/>"
+        "</SegmentList>"
+        "<SegmentList duration=\"2\">"
+        "  <SegmentTimeline><S t=\"2\" d=\"2\"/></SegmentTimeline>"
+        "  <SegmentTimeline><S t=\"3\" d=\"3\"/></SegmentTimeline>"
+        "  <BitstreamSwitching sourceURL=\"bs2a\"/>"
+        "  <BitstreamSwitching sourceURL=\"bs2\"/>"
+        "  <SegmentURL media=\"seg2\"/>"
+        "</SegmentList>";
+    std::string segmentTemplates =
+        "<SegmentTemplate media=\"tpl1\">"
+        "  <SegmentTimeline><S t=\"1\" d=\"1\"/></SegmentTimeline>"
+        "</SegmentTemplate>"
+        "<SegmentTemplate media=\"tpl2\">"
+        "  <SegmentTimeline><S t=\"2\" d=\"2\"/></SegmentTimeline>"
+        "</SegmentTemplate>";
+    std::string segments = segmentBases + segmentLists + segmentTemplates;
+
+    std::string xml =
+        "<?xml version=\"1.0\"?>"
+        "<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\""
+        "     profiles=\"urn:mpeg:dash:profile:isoff-on-demand:2011\">"
+        "  <LeapSecondInformation availabilityStartLeapOffset=\"1\"/>"
+        "  <LeapSecondInformation availabilityStartLeapOffset=\"2\"/>"
+        "  <Period>"
+        "    <AssetIdentifier schemeIdUri=\"asset1\"/>"
+        "    <AssetIdentifier schemeIdUri=\"asset2\"/>"
+        + segments +
+        "    <AdaptationSet>"
+        "      <OutputProtection schemeIdUri=\"op1\"/>"
+        "      <OutputProtection schemeIdUri=\"op2\"/>"
+        "      <ProducerReferenceTime id=\"7\">"
+        "        <UTCTiming schemeIdUri=\"utc1\"/>"
+        "        <UTCTiming schemeIdUri=\"utc2\"/>"
+        "      </ProducerReferenceTime>"
+        + segments +
+        "      <Representation id=\"rep\" bandwidth=\"1\">"
+        + segments +
+        "      </Representation>"
+        "    </AdaptationSet>"
+        "  </Period>"
+        "</MPD>";
+
+    std::unique_ptr<dash::mpd::MPD> mpdTree =
+        dash_parser.Parse(xml.data(), xml.length(), "");
+    REQUIRE(mpdTree != nullptr);
+
+    REQUIRE(mpdTree->GetLeapSecondInformation() != nullptr);
+    REQUIRE(mpdTree->GetLeapSecondInformation()->GetAvailabilityStartLeapOffset() == 2);
+
+    REQUIRE(mpdTree->GetPeriods().size() == 1);
+    const dash::mpd::Period* period = mpdTree->GetPeriods()[0];
+    REQUIRE(period->GetAssetIdentifier() != nullptr);
+    REQUIRE(period->GetAssetIdentifier()->GetSchemeIdUri() == "asset2");
+
+    REQUIRE(period->GetAdaptationSets().size() == 1);
+    const dash::mpd::AdaptationSet* adaptationSet = period->GetAdaptationSets()[0];
+    REQUIRE(adaptationSet->GetOutputProtection() != nullptr);
+    REQUIRE(adaptationSet->GetOutputProtection()->GetSchemeIdUri() == "op2");
+    REQUIRE(adaptationSet->GetProducerReferenceTimes().size() == 1);
+    const dash::mpd::Descriptor* utcTiming =
+        adaptationSet->GetProducerReferenceTimes()[0]->GetUTCTiming();
+    REQUIRE(utcTiming != nullptr);
+    REQUIRE(utcTiming->GetSchemeIdUri() == "utc2");
+
+    REQUIRE(adaptationSet->GetRepresentation().size() == 1);
+    const dash::mpd::Representation* representation = adaptationSet->GetRepresentation()[0];
+
+    auto checkSegments = [](const dash::mpd::SegmentBase* segmentBase,
+                            const dash::mpd::SegmentList* segmentList,
+                            const dash::mpd::SegmentTemplate* segmentTemplate) {
+        REQUIRE(segmentBase != nullptr);
+        REQUIRE(segmentBase->GetTimescale() == 2);
+        REQUIRE(segmentBase->GetInitialization() != nullptr);
+        REQUIRE(segmentBase->GetInitialization()->GetSourceURL() == "init2");
+        REQUIRE(segmentBase->GetRepresentationIndex() != nullptr);
+        REQUIRE(segmentBase->GetRepresentationIndex()->GetSourceURL() == "index2");
+        REQUIRE(segmentBase->GetFailoverContent() != nullptr);
+        REQUIRE(segmentBase->GetFailoverContent()->GetFCS().size() == 1);
+        REQUIRE(segmentBase->GetFailoverContent()->GetFCS()[0]->GetPresentationTime() == 3);
+
+        REQUIRE(segmentList != nullptr);
+        REQUIRE(segmentList->GetDuration() == 2);
+        REQUIRE(segmentList->GetSegmentTimeline() != nullptr);
+        REQUIRE(segmentList->GetSegmentTimeline()->GetTimelines().size() == 1);
+        REQUIRE(segmentList->GetSegmentTimeline()->GetTimelines()[0]->GetStartTime() == 3);
+        REQUIRE(segmentList->GetBitstreamSwitching() != nullptr);
+        REQUIRE(segmentList->GetBitstreamSwitching()->GetSourceURL() == "bs2");
+        REQUIRE(segmentList->GetSegmentURLs().size() == 1);
+
+        REQUIRE(segmentTemplate != nullptr);
+        REQUIRE(segmentTemplate->Getmedia() == "tpl2");
+        REQUIRE(segmentTemplate->GetSegmentTimeline() != nullptr);
+        REQUIRE(segmentTemplate->GetSegmentTimeline()->GetTimelines()[0]->GetStartTime() == 2);
+    };
+    checkSegments(period->GetSegmentBase(), period->GetSegmentList(), period->GetSegmentTemplate());
+    checkSegments(adaptationSet->GetSegmentBase(), adaptationSet->GetSegmentList(),
+                  adaptationSet->GetSegmentTemplate());
+    checkSegments(representation->GetSegmentBase(), representation->GetSegmentList(),
+                  representation->GetSegmentTemplate());
 }
