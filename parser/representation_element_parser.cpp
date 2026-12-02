@@ -75,11 +75,11 @@ void RepresentationElementParser::AttachChildElementToParent(
     rep_elem->sub_representations_.push_back(
         static_cast<SubRepresentation*>(child));
   } else if (child_name == "SegmentBase") {
-    rep_elem->segment_base_ = static_cast<SegmentBase*>(child);
+    SetSingleChild(rep_elem->segment_base_, child);
   } else if (child_name == "SegmentList") {
-    rep_elem->segment_list_ = static_cast<SegmentList*>(child);
+    SetSingleChild(rep_elem->segment_list_, child);
   } else if (child_name == "SegmentTemplate") {
-    rep_elem->segment_template_ = static_cast<SegmentTemplate*>(child);
+    SetSingleChild(rep_elem->segment_template_, child);
   } else {
     RepresentationBaseElementParser::AttachChildElementToParent(parent, child);
   }

@@ -65,11 +65,11 @@ void SegmentBaseElementParser::AttachChildElementToParent(ElementBase *parent,
   SegmentBase *elem = static_cast<SegmentBase*>(parent);
   const std::string &child_name = child->GetName();
   if (child_name == "Initialization") {
-    elem->initialization_ = static_cast<URLType*>(child);
+    SetSingleChild(elem->initialization_, child);
   } else if (child_name == "RepresentationIndex") {
-    elem->representation_index_ = static_cast<URLType*>(child);
+    SetSingleChild(elem->representation_index_, child);
   } else if (child_name == "FailoverContent") {
-    elem->failover_content_ = static_cast<FailoverContent*>(child);
+    SetSingleChild(elem->failover_content_, child);
   } else {
     ElementBaseParser::AttachChildElementToParent(parent, child);
   }

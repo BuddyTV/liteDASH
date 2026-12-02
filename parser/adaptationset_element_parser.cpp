@@ -105,11 +105,11 @@ void AdaptationSetElementParser::AttachChildElementToParent(ElementBase *parent,
     as_elem->content_component_.push_back(
         static_cast<ContentComponent*>(child));
   } else if (child_name == "SegmentBase") {
-    as_elem->segment_base_ = static_cast<SegmentBase*>(child);
+    SetSingleChild(as_elem->segment_base_, child);
   } else if (child_name == "SegmentList") {
-    as_elem->segment_list_ = static_cast<SegmentList*>(child);
+    SetSingleChild(as_elem->segment_list_, child);
   } else if (child_name == "SegmentTemplate") {
-    as_elem->segment_template_ = static_cast<SegmentTemplate*>(child);
+    SetSingleChild(as_elem->segment_template_, child);
   } else if (child_name == "Accessibility") {
     as_elem->accessibility_.push_back(static_cast<Descriptor*>(child));
   } else if (child_name == "Role") {

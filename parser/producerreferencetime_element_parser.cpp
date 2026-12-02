@@ -51,7 +51,7 @@ void ProducerReferenceTimeElementParser::AttachChildElementToParent(
   ProducerReferenceTime *elem = static_cast<ProducerReferenceTime*>(parent);
   const std::string &child_name = child->GetName();
   if (child_name == "UTCTiming") {
-    elem->utc_timing_ = static_cast<Descriptor*>(child);
+    SetSingleChild(elem->utc_timing_, child);
   } else {
     ElementBaseParser::AttachChildElementToParent(parent, child);
   }

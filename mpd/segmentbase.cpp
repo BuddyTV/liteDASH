@@ -22,6 +22,7 @@ SegmentBase::SegmentBase(const std::string &name) :
 SegmentBase::~SegmentBase() {
   delete (initialization_);
   delete (representation_index_);
+  delete (failover_content_);
 }
 
 const URLType* SegmentBase::GetInitialization() const {
